@@ -185,13 +185,15 @@ public final class Checks {
         try {
             exclusiveJournal(dir.resolve("exclusive.log"));
             FencingChecks.run(dir.resolve("fence.log"), dir.resolve("destination.log"));
-        FencingRecoveryChecks.run(dir);
+            String late = FencingRecoveryChecks.run(dir);
             protocol(dir.resolve("protocol.log"));
             recovery(dir.resolve("recovery.log"));
             var reports = new StringJoiner(",\n","[\n","\n]");
             for (int n : List.of(2,12,100)) reports.add(race(dir.resolve(n+".log"),n));
-            if (args.length>0 && args[0].equals("traces"))
+            if (args.length>0 && args[0].equals("traces")) {
                 Files.writeString(Path.of("docs/runs.js"),"window.races = "+reports+";\n");
+                Files.writeString(Path.of("docs/late.js"),"window.lateCancellation = "+late+";\n");
+            }
         } finally {
             try (var files = Files.list(dir)) {
                 for (var f : files.toList()) Files.deleteIfExists(f);

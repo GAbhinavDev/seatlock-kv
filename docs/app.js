@@ -71,3 +71,11 @@ byId('reset').onclick = () => loadRun(selected);
 byId('back').onclick = () => show(Math.max(0,index - 1));
 byId('next').onclick = () => show((index + 1) % steps.length);
 loadRun(selected);
+
+// The comparison is populated from the assertions in FencingRecoveryChecks.
+for (const [branch, ms, request, reply] of (window.lateCancellation || [])) {
+  const body = document.getElementById("late-" + branch);
+  if (!body) continue;
+  const row = body.insertRow();
+  for (const value of [ms, request, reply]) row.insertCell().textContent = String(value);
+}

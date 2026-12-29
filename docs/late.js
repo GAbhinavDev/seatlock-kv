@@ -1,0 +1,1 @@
+window.lateCancellation = [["checked",0,"SET safe A NX PX 10","+OK"],["checked",10,"SET safe B NX PX 10","+OK"],["checked",10,"RELEASE safe A",":0"],["checked",10,"GET safe","=B"],["unconditional",0,"SET unsafe A NX PX 10","+OK"],["unconditional",10,"SET unsafe B NX PX 10","+OK"],["unconditional",10,"DEL unsafe",":1"],["unconditional",10,"GET unsafe","$-1"]];

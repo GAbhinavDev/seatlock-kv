@@ -1,30 +1,50 @@
 package lab;
 
+import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
 
 final class FencingRecoveryChecks {
-    static void run(Path dir) throws Exception {
-        cancellation(dir.resolve("cancel.log"));
+
+    static String run(Path dir) throws Exception {
+        String trace = cancellation(dir.resolve("cancel.log"));
         cuts(dir);
+        return trace;
     }
 
-    private static void cancellation(Path log) throws Exception {
+    private static String quote(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static void observe(Socket client, List<String> events, String branch, long ms,
+                                String expected, String... command) throws Exception {
+        String reply = Checks.send(client, command);
+        Checks.eq(reply, expected);
+        events.add("[" + quote(branch) + "," + ms + "," + quote(String.join(" ", command)) + "," + quote(reply) + "]");
+    }
+
+    private static String cancellation(Path log) throws Exception {
         var clock = new Checks.TestClock();
+        var events = new ArrayList<String>();
         try (var server = new Server(log, clock, 0); var client = Checks.connect(server)) {
-            Checks.eq(Checks.send(client, "SET", "safe", "A", "NX", "PX", "10"), "+OK");
+            long base = clock.time;
+            observe(client, events, "checked", clock.time - base, "+OK", "SET", "safe", "A", "NX", "PX", "10");
             clock.time += 10;
-            Checks.eq(Checks.send(client, "SET", "safe", "B", "NX", "PX", "10"), "+OK");
-            Checks.eq(Checks.send(client, "RELEASE", "safe", "A"), ":0");
-            Checks.eq(Checks.send(client, "GET", "safe"), "=B");
-            Checks.eq(Checks.send(client, "SET", "unsafe", "A", "NX", "PX", "10"), "+OK");
+            observe(client, events, "checked", clock.time - base, "+OK", "SET", "safe", "B", "NX", "PX", "10");
+            observe(client, events, "checked", clock.time - base, ":0", "RELEASE", "safe", "A");
+            observe(client, events, "checked", clock.time - base, "=B", "GET", "safe");
+            base = clock.time;
+            observe(client, events, "unconditional", clock.time - base, "+OK", "SET", "unsafe", "A", "NX", "PX", "10");
             clock.time += 10;
-            Checks.eq(Checks.send(client, "SET", "unsafe", "B", "NX", "PX", "10"), "+OK");
-            Checks.eq(Checks.send(client, "DEL", "unsafe"), ":1");
-            Checks.eq(Checks.send(client, "GET", "unsafe"), "$-1");
+            observe(client, events, "unconditional", clock.time - base, "+OK", "SET", "unsafe", "B", "NX", "PX", "10");
+            observe(client, events, "unconditional", clock.time - base, ":1", "DEL", "unsafe");
+            observe(client, events, "unconditional", clock.time - base, "$-1", "GET", "unsafe");
         }
         System.out.println("PASS late cancellation: RELEASE :0 leaves B; unsafe DEL :1 leaves nil");
+        return "[" + String.join(",", events) + "]";
     }
 
     private static void cuts(Path dir) throws Exception {
