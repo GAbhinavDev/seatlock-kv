@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Step through a real Java concurrency test. See a seat change hands while a late cancellation arrives.">
+<title>SeatLock • A concurrency experiment by Gajavelli Abhinav</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="runs.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#18283A"/><path d="M8 10h16m-16 6h16m-16 6h16" stroke="#C1D0DC" stroke-width="2"/><circle cx="14" cy="10" r="3" fill="#A9F7C9"/><circle cx="21" cy="16" r="3" fill="#A9F7C9"/><circle cx="11" cy="22" r="3" fill="#A9F7C9"/></svg>SeatLock</div>
+<div class="by">Systems Lab <span>/</span> <a href="https://github.com/GAbhinavDev">Gajavelli Abhinav ↗</a></div>
+</div></header>
+<main class="wrap">
+<div class="intro">
+<div><div class="over"><i></i> Recorded TCP test &nbsp; / &nbsp; Java 21</div>
+<h1>One seat. <em id="count">100 clients.</em></h1>
+<p>Who gets the last lab seat? Follow a 30-second lease through a race, a restart and a late cancellation.</p></div>
+<fieldset><legend>Clients in this run</legend>
+<div class="choices"><button>2</button><button>12</button><button aria-pressed="true">100</button></div></fieldset>
+</div>
+<div class="columns">
+<section class="board" aria-label="Race result">
+<div class="sectionTitle"><h2>Initial race</h2><span class="tag">seat:42</span></div>
+<div class="arena">
+<div class="dots" id="dots" aria-hidden="true"></div>
+<div class="stats"><small>First holder</small><b id="first"></b><div class="line"></div><span class="yes"><i></i>1 acquired</span><span id="no"></span></div>
+</div>
+<div class="rule"></div>
+<div class="rack"><span>Current seat holder</span><strong id="holder"></strong></div>
+<div class="lease"><div id="fill"></div></div>
+<div class="rack">
+<span id="lease"></span><span id="clock"></span>
+</div>
+<details><summary>Inspect the client replies</summary>
+<div class="table"><table><thead><tr><th>Client</th><th>Reply</th><th>Round trip</th></tr></thead><tbody id="results"></tbody></table></div>
+<p>Local socket times include scheduling and journal writes. Rows are in client order, not arrival order.</p>
+</details>
+</section>
+<section class="walk" aria-label="Step through the ownership changes">
+<div class="sectionTitle"><h2>Lease timeline</h2><button id="reset">↺ Reset</button></div>
+<div class="steps" aria-label="Test checkpoints"></div>
+<div aria-live="polite" aria-atomic="true">
+<div class="over" id="step"></div><h3 id="title"></h3><p id="body"></p>
+<div class="terminal"><code id="request"></code><code id="reply"></code></div>
+</div>
+<div class="controls"><button id="back">← Back</button><button id="next">Next step →</button></div>
+</section>
+</div>
+<footer><p><b>How to read this</b> &nbsp; The race uses real sockets on one machine. A test clock controls expiry. Step through the assertions at your own pace.</p><div>Reproduce locally <code>sh run traces</code></div></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+mkdir -p build
+compile() {
+  java -m jdk.compiler/com.sun.tools.javac.Main -source 21 -target 21 -Xlint:-options -encoding UTF-8 -d build "$@"
+}
+case "${1:-test}" in
+  test|traces)
+    compile src/lab/*.java test/lab/*.java
+    java -ea -cp build lab.Checks "${1:-test}"
+    ;;
+  serve)
+    shift
+    compile src/lab/*.java
+    exec java -cp build lab.Server "$@"
+    ;;
+  demo)
+    exec python3 -m http.server 8090 --bind 127.0.0.1 --directory docs
+    ;;
+  *) echo 'Use ./run test, ./run traces, ./run serve or ./run demo' >&2; exit 2 ;;
+esac
