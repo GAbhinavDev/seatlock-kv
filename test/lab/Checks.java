@@ -184,6 +184,8 @@ public final class Checks {
         Path dir = Files.createTempDirectory("seatlock-");
         try {
             exclusiveJournal(dir.resolve("exclusive.log"));
+            FencingChecks.run(dir.resolve("fence.log"), dir.resolve("destination.log"));
+        FencingRecoveryChecks.run(dir);
             protocol(dir.resolve("protocol.log"));
             recovery(dir.resolve("recovery.log"));
             var reports = new StringJoiner(",\n","[\n","\n]");

@@ -13,6 +13,8 @@ import static java.nio.file.StandardOpenOption.*;
 final class Store implements AutoCloseable {
     record Value(String text, long deadline) {}
     private final Map<String, Value> keys = new HashMap<>();
+    // High-water marks survive lease expiry and deletion.
+    private final Map<String, Long> fences = new HashMap<>();
     private final Clock clock;
     private final FileChannel log;
     private final FileLock lock;
@@ -56,6 +58,19 @@ final class Store implements AutoCloseable {
         if (n < 2) return "-ERR wrong arity";
         String key = args.get(1);
         Value v = current(key);
+        if (op.equals("FENCEACQUIRE") && n == 4) {
+            if (v != null) return "$-1";
+            try {
+                long ttl = Long.parseLong(args.get(3));
+                if (ttl <= 0) return "-ERR invalid expire time";
+                long deadline = Math.addExact(clock.millis(), ttl);
+                long fence = Math.incrementExact(fences.getOrDefault(key, 0L));
+                change(key, new Value(args.get(2), deadline), fence);
+                return ":" + fence;
+            } catch (NumberFormatException | ArithmeticException e) {
+                return "-ERR invalid expire time or fence overflow";
+            }
+        }
         if (op.equals("GET") && n == 2) return v == null ? "$-1" : "=" + v.text();
         if (op.equals("PTTL") && n == 2) {
             if (v == null) return ":-2";
@@ -113,6 +128,10 @@ final class Store implements AutoCloseable {
     }
 
     private void change(String key, Value v) throws IOException {
+        change(key, v, null);
+    }
+
+    private void change(String key, Value v, Long fence) throws IOException {
         var out = new ByteArrayOutputStream();
         try (var d = new DataOutputStream(out)) {
             d.writeUTF(key);
@@ -121,6 +140,7 @@ final class Store implements AutoCloseable {
                 d.writeUTF(v.text());
                 d.writeLong(v.deadline());
             }
+            if (fence != null) d.writeLong(fence);
         }
         byte[] payload = out.toByteArray();
         ByteBuffer buf = ByteBuffer.allocate(8 + payload.length)
@@ -133,6 +153,7 @@ final class Store implements AutoCloseable {
             throw e;
         }
         apply(key, v);
+        if (fence != null) fences.put(key, fence);
     }
 
     private boolean fill(ByteBuffer b) throws IOException {
@@ -154,8 +175,13 @@ final class Store implements AutoCloseable {
             try (var d = new DataInputStream(new ByteArrayInputStream(b.array()))) {
                 String key = d.readUTF();
                 Value v = d.readBoolean() ? new Value(d.readUTF(), d.readLong()) : null;
+                Long fence = null;
+                if (d.available() == 8) fence = d.readLong();
                 if (d.available() != 0) throw new IOException("trailing bytes at " + good);
+                if (fence != null && (fence <= 0 || fence < fences.getOrDefault(key, 0L)))
+                    throw new IOException("invalid fence at " + good);
                 apply(key, v);
+                if (fence != null) fences.put(key, fence);
             }
             good = log.position();
         }
@@ -165,6 +191,18 @@ final class Store implements AutoCloseable {
             log.force(true);
         }
         log.position(good);
+    }
+
+    synchronized boolean writeFenced(String key, long fence, String value) throws IOException {
+        if (unhealthy) throw new IOException("journal requires recovery");
+        if (fence <= 0 || fence < fences.getOrDefault(key, 0L)) return false;
+        change(key, new Value(value, 0), fence);
+        return true;
+    }
+
+    synchronized String readFenced(String key) {
+        Value value = current(key);
+        return value == null ? null : value.text();
     }
 
     synchronized int events() { return events; }
