@@ -163,10 +163,27 @@ public final class Checks {
         for (Attempt a : done) rows.add("["+a.client+",\""+a.response+"\","+a.micros+"]");
         return "{\"count\":"+n+",\"winner\":\""+winner+"\",\"attempts\":"+rows+"}";
     }
-
+    static void exclusiveJournal(Path file) throws Exception {
+        var clock = new TestClock();
+        try (var first = new Server(file, clock, 0); var c = connect(first)) {
+            eq(send(c, "SET", "lease", "owner", "NX", "PX", "30000"), "+OK");
+            boolean rejected = false;
+            try (var second = new Server(file, clock, 0)) {
+            } catch (java.nio.channels.OverlappingFileLockException expected) {
+                rejected = true;
+            }
+            if (!rejected) throw new AssertionError("second server opened live journal");
+            eq(send(c, "GET", "lease"), "=owner");
+        }
+        try (var reopened = new Server(file, clock, 0); var c = connect(reopened)) {
+            eq(send(c, "GET", "lease"), "=owner");
+        }
+        System.out.println("PASS exclusive journal and reopen");
+    }
     public static void main(String[] args) throws Exception {
         Path dir = Files.createTempDirectory("seatlock-");
         try {
+            exclusiveJournal(dir.resolve("exclusive.log"));
             protocol(dir.resolve("protocol.log"));
             recovery(dir.resolve("recovery.log"));
             var reports = new StringJoiner(",\n","[\n","\n]");
