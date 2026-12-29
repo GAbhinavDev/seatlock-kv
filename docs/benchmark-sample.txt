@@ -1,0 +1,38 @@
+Tue Dec 29 23:56:47 UTC 2026
+source_commit=936035afe51f98158d3685ff5303bae2f1b59458
+ProductName:		macOS
+ProductVersion:		27.4
+BuildVersion:		26D5036l
+Apple M1
+command: SEATLOCK_RAW=docs/benchmark-raw.csv sh run bench
+seed: none (deterministic keys; thread schedule uncontrolled)
+os=Mac OS X 27.4 java=26 cpus=8 clients=8 warmup_per_client=20 measured_per_client=200
+Loopback INCR; one connection per client; volatile has no journal or restart safety.
+trial=1 mode=durable keys=hot n=1600 wall_ms=6625.35 ops_s=241.5 p50_us=32972.7 p95_us=39046.2 p99_us=55568.3 max_us=77684.0
+trial=1 mode=volatile keys=hot n=1600 wall_ms=36.86 ops_s=43406.4 p50_us=173.5 p95_us=263.9 p99_us=347.4 max_us=863.3
+trial=1 mode=durable keys=distinct n=1600 wall_ms=6297.22 ops_s=254.1 p50_us=32098.4 p95_us=36129.2 p99_us=39001.7 max_us=44038.0
+trial=1 mode=volatile keys=distinct n=1600 wall_ms=41.51 ops_s=38545.7 p50_us=184.2 p95_us=346.3 p99_us=491.0 max_us=1029.9
+os=Mac OS X 27.4 java=26 cpus=8 clients=8 warmup_per_client=20 measured_per_client=200
+Loopback INCR; one connection per client; volatile has no journal or restart safety.
+trial=2 mode=volatile keys=hot n=1600 wall_ms=50.50 ops_s=31681.7 p50_us=224.7 p95_us=441.4 p99_us=691.7 max_us=1323.1
+trial=2 mode=durable keys=hot n=1600 wall_ms=6598.43 ops_s=242.5 p50_us=33017.9 p95_us=39525.8 p99_us=42740.5 max_us=44956.0
+trial=2 mode=volatile keys=distinct n=1600 wall_ms=36.45 ops_s=43890.1 p50_us=168.5 p95_us=277.2 p99_us=334.8 max_us=590.0
+trial=2 mode=durable keys=distinct n=1600 wall_ms=6400.80 ops_s=250.0 p50_us=32061.8 p95_us=37087.1 p99_us=40498.3 max_us=45044.8
+os=Mac OS X 27.4 java=26 cpus=8 clients=8 warmup_per_client=20 measured_per_client=200
+Loopback INCR; one connection per client; volatile has no journal or restart safety.
+trial=3 mode=durable keys=hot n=1600 wall_ms=6659.21 ops_s=240.3 p50_us=33141.4 p95_us=38927.0 p99_us=42979.0 max_us=81945.5
+trial=3 mode=volatile keys=hot n=1600 wall_ms=39.66 ops_s=40338.8 p50_us=180.7 p95_us=299.5 p99_us=354.2 max_us=1132.9
+trial=3 mode=durable keys=distinct n=1600 wall_ms=6515.53 ops_s=245.6 p50_us=32916.4 p95_us=38221.9 p99_us=44787.6 max_us=50031.0
+trial=3 mode=volatile keys=distinct n=1600 wall_ms=41.69 ops_s=38380.3 p50_us=184.2 p95_us=322.7 p99_us=437.0 max_us=1385.1
+os=Mac OS X 27.4 java=26 cpus=8 clients=8 warmup_per_client=20 measured_per_client=200
+Loopback INCR; one connection per client; volatile has no journal or restart safety.
+trial=4 mode=volatile keys=hot n=1600 wall_ms=50.17 ops_s=31891.9 p50_us=220.6 p95_us=450.8 p99_us=660.5 max_us=1727.4
+trial=4 mode=durable keys=hot n=1600 wall_ms=6437.46 ops_s=248.5 p50_us=32180.0 p95_us=38387.9 p99_us=41888.2 max_us=46464.1
+trial=4 mode=volatile keys=distinct n=1600 wall_ms=31.67 ops_s=50515.9 p50_us=151.4 p95_us=212.2 p99_us=260.3 max_us=412.1
+trial=4 mode=durable keys=distinct n=1600 wall_ms=6507.41 ops_s=245.9 p50_us=32091.0 p95_us=40068.6 p99_us=45868.2 max_us=59016.3
+os=Mac OS X 27.4 java=26 cpus=8 clients=8 warmup_per_client=20 measured_per_client=200
+Loopback INCR; one connection per client; volatile has no journal or restart safety.
+trial=5 mode=durable keys=hot n=1600 wall_ms=6891.47 ops_s=232.2 p50_us=34097.0 p95_us=42013.5 p99_us=47044.2 max_us=56003.8
+trial=5 mode=volatile keys=hot n=1600 wall_ms=49.12 ops_s=32573.6 p50_us=217.1 p95_us=441.8 p99_us=537.0 max_us=1062.6
+trial=5 mode=durable keys=distinct n=1600 wall_ms=6589.72 ops_s=242.8 p50_us=32785.3 p95_us=38497.1 p99_us=51998.4 max_us=121243.6
+trial=5 mode=volatile keys=distinct n=1600 wall_ms=38.03 ops_s=42066.6 p50_us=175.4 p95_us=271.1 p99_us=395.0 max_us=1085.0
