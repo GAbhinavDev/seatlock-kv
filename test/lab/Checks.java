@@ -184,7 +184,7 @@ public final class Checks {
         Path dir = Files.createTempDirectory("seatlock-");
         try {
             exclusiveJournal(dir.resolve("exclusive.log"));
-            FencingChecks.run(dir.resolve("fence.log"), dir.resolve("destination.log"));
+            String fence = FencingChecks.run(dir.resolve("fence.log"), dir.resolve("destination.log"));
             String late = FencingRecoveryChecks.run(dir);
             LinearizabilityChecks.run(dir.resolve("linearizable.log"));
             CrashChecks.run(dir.resolve("crash.log"));
@@ -196,6 +196,7 @@ public final class Checks {
             if (args.length>0 && args[0].equals("traces")) {
                 Files.writeString(Path.of("docs/runs.js"),"window.races = "+reports+";\n");
                 Files.writeString(Path.of("docs/late.js"),"window.lateCancellation = "+late+";\n");
+                Files.writeString(Path.of("docs/fence.js"), "window.fenceTrace = " + fence + ";\n");
             }
         } finally {
             try (var files = Files.list(dir)) {

@@ -19,8 +19,14 @@ case "${1:-test}" in
     compile src/lab/*.java
     exec java -cp build lab.Server "$@"
     ;;
+  experiment)
+    compile src/lab/*.java test/lab/*.java
+    java -ea -cp build lab.Checks traces
+    echo "Open http://127.0.0.1:8090/ (Ctrl-C to stop)"
+    exec python3 -m http.server 8090 --bind 127.0.0.1 --directory docs
+    ;;
   demo)
     exec python3 -m http.server 8090 --bind 127.0.0.1 --directory docs
     ;;
-  *) echo 'Use ./run test, ./run traces, ./run bench, ./run serve or ./run demo' >&2; exit 2 ;;
+  *) echo 'Use ./run test, ./run traces, ./run bench, ./run experiment, ./run serve or ./run demo' >&2; exit 2 ;;
 esac

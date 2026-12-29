@@ -66,9 +66,9 @@ For journal recovery, the test cuts the final record at each byte boundary, reop
 
 The failure model is a single trusted loopback process and one exclusively locked journal on storage that honors force. There is no replication, rollback protection, authentication, or protection from clients issuing unconditional SET or DEL. Absolute expiry uses the supplied wall clock; backward jumps can extend a lease and forward jumps can expire one early. No guarantee spans a restored older journal, disk loss, or a downstream that fails to enforce fencing. New fenced records extend the journal format: this version reads older records, but the starter binary rejects the extended records. Back up data before upgrading; do not downgrade against an extended journal.
 
-Remaining work includes in-flight crash injection, compaction with interruption tests, expiry and fault model coverage, workload and tail-latency measurements, and Redis comparison. The existing recorded race replay does not yet show the fencing scenario.
+Remaining work includes in-flight crash injection, compaction with interruption tests, broader expiry and fault model coverage, and comparison with a local Redis reference when available. The bounded loopback workload below is not a capacity claim.
 
-`sh run traces` reruns the suite and generates `docs/runs.js` and `docs/late.js`. Open `docs/index.html` locally to compare the asserted RELEASE and DEL sequences. The comparison uses two independent keys and a controlled test clock, not production timing; the client normalizes bulk B as `=B` and nil as `$-1`. The page is a local artifact, not evidence of publication.
+`sh run traces` reruns the suite and generates `docs/runs.js`, `docs/late.js`, and `docs/fence.js` from asserted observations. The cancellation comparison uses independent keys and a controlled test clock, not production timing. The fencing table records socket replies and simulated destination results, including an isolated unsafe destination. `sh run experiment` does this and then serves `docs` on 127.0.0.1:8090; open that URL and stop the server with Ctrl-C. The page is a local artifact, not evidence of publication.
 
 ## Bounded concurrency model check
 

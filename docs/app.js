@@ -79,3 +79,9 @@ for (const [branch, ms, request, reply] of (window.lateCancellation || [])) {
   const row = body.insertRow();
   for (const value of [ms, request, reply]) row.insertCell().textContent = String(value);
 }
+
+// Rows are the asserted observations emitted by FencingChecks.
+for (const values of (window.fenceTrace || [])) {
+  const row = document.getElementById('fence-trace').insertRow();
+  for (const value of values) row.insertCell().textContent = String(value);
+}
