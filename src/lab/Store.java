@@ -21,6 +21,9 @@ final class Store implements AutoCloseable {
     private boolean unhealthy;
     private int events;
 
+    // Benchmark-only: no journal, state and fences are lost when this instance closes.
+    Store(Clock clock) { this.clock = clock; log = null; lock = null; }
+
     Store(Path path, Clock clock) throws IOException {
         this.clock = clock;
         log = FileChannel.open(path, CREATE, READ, WRITE);
@@ -132,6 +135,11 @@ final class Store implements AutoCloseable {
     }
 
     private void change(String key, Value v, Long fence) throws IOException {
+        if (log == null) {
+            apply(key, v);
+            if (fence != null) fences.put(key, fence);
+            return;
+        }
         var out = new ByteArrayOutputStream();
         try (var d = new DataOutputStream(out)) {
             d.writeUTF(key);
@@ -208,6 +216,6 @@ final class Store implements AutoCloseable {
     synchronized int events() { return events; }
     @Override public synchronized void close() throws IOException {
         unhealthy = true;
-        log.close();
+        if (log != null) log.close();
     }
 }

@@ -20,8 +20,16 @@ public final class Server implements AutoCloseable {
     private final Set<Socket> clients = ConcurrentHashMap.newKeySet();
 
     Server(Path file, Clock clock, int port) throws IOException {
+        this(file, clock, port, false);
+    }
+
+    static Server volatileForBenchmark(Clock clock, int port) throws IOException {
+        return new Server(null, clock, port, true);
+    }
+
+    private Server(Path file, Clock clock, int port, boolean volatileMode) throws IOException {
         socket = new ServerSocket(port, 256, InetAddress.getByName("127.0.0.1"));
-        try { store = new Store(file, clock); }
+        try { store = volatileMode ? new Store(clock) : new Store(file, clock); }
         catch (IOException | RuntimeException e) { socket.close(); throw e; }
         cleaner.scheduleWithFixedDelay(store::expire, 1, 1, TimeUnit.SECONDS);
         acceptor = Thread.ofPlatform().name("accept").start(this::accept);

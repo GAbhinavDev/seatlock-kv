@@ -10,6 +10,10 @@ case "${1:-test}" in
     compile src/lab/*.java test/lab/*.java
     java -ea -cp build lab.Checks "${1:-test}"
     ;;
+  bench)
+    compile src/lab/*.java test/lab/*.java
+    for trial in 1 2 3 4 5; do java -cp build lab.Workload "$trial"; done
+    ;;
   serve)
     shift
     compile src/lab/*.java
@@ -18,5 +22,5 @@ case "${1:-test}" in
   demo)
     exec python3 -m http.server 8090 --bind 127.0.0.1 --directory docs
     ;;
-  *) echo 'Use ./run test, ./run traces, ./run serve or ./run demo' >&2; exit 2 ;;
+  *) echo 'Use ./run test, ./run traces, ./run bench, ./run serve or ./run demo' >&2; exit 2 ;;
 esac

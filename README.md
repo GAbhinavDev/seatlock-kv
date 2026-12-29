@@ -77,3 +77,9 @@ Remaining work includes in-flight crash injection, compaction with interruption 
 ## Process termination check
 
 `sh run test` launches separate loopback server processes against a temporary journal. In three rounds it waits for SET and FENCEACQUIRE replies, forcibly terminates the process, reopens the journal, and checks the acknowledged value and lease. It then releases and acquires a higher fence, kills and reopens again, and checks that lease and the next fence. On this macOS run `Process.destroyForcibly` terminated the children; this is a process-crash test after replies, not a deterministic kill inside an append or a power-loss test. The byte-cut tests separately model incomplete final records. Neither establishes behaviour on every filesystem or device.
+
+## Local workload
+
+Run `sh run bench` for a bounded loopback INCR comparison: eight clients each warm up with 20 requests, then measure 200 requests against a shared hot key or one key per client. Five independent JVM trials alternate durable and volatile order; final values are checked. Output includes wall throughput and per-request p50, p95, p99 and max in microseconds. Durable forces the journal; volatile is a benchmark-only in-memory configuration with no restart safety and resets fences. The normal server remains durable. These short, closed-loop, single-machine samples include socket and scheduling costs; they are not a capacity claim or an apples-to-apples durability comparison. Results vary with hardware, filesystem, JVM and load.
+
+To capture individual latencies, create a new CSV with the header `trial,mode,keys,latency_ns`, then run `SEATLOCK_RAW=path/to/file.csv sh run bench`. Samples are appended after each measured case, sorted within that case; client identity and arrival order are not retained. Capture writes are outside the timed interval but can affect later cases. Choose a fresh file to avoid mixing runs.
