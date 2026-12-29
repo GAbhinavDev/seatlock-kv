@@ -187,6 +187,7 @@ public final class Checks {
             FencingChecks.run(dir.resolve("fence.log"), dir.resolve("destination.log"));
             String late = FencingRecoveryChecks.run(dir);
             LinearizabilityChecks.run(dir.resolve("linearizable.log"));
+            CrashChecks.run(dir.resolve("crash.log"));
             protocol(dir.resolve("protocol.log"));
             recovery(dir.resolve("recovery.log"));
             var reports = new StringJoiner(",\n","[\n","\n]");

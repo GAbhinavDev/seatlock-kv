@@ -66,10 +66,14 @@ For journal recovery, the test cuts the final record at each byte boundary, reop
 
 The failure model is a single trusted loopback process and one exclusively locked journal on storage that honors force. There is no replication, rollback protection, authentication, or protection from clients issuing unconditional SET or DEL. Absolute expiry uses the supplied wall clock; backward jumps can extend a lease and forward jumps can expire one early. No guarantee spans a restored older journal, disk loss, or a downstream that fails to enforce fencing. New fenced records extend the journal format: this version reads older records, but the starter binary rejects the extended records. Back up data before upgrading; do not downgrade against an extended journal.
 
-Remaining work includes process-crash tests, compaction with interruption tests, expiry and fault model coverage, workload and tail-latency measurements, and Redis comparison. The existing recorded race replay does not yet show the fencing scenario.
+Remaining work includes in-flight crash injection, compaction with interruption tests, expiry and fault model coverage, workload and tail-latency measurements, and Redis comparison. The existing recorded race replay does not yet show the fencing scenario.
 
 `sh run traces` reruns the suite and generates `docs/runs.js` and `docs/late.js`. Open `docs/index.html` locally to compare the asserted RELEASE and DEL sequences. The comparison uses two independent keys and a controlled test clock, not production timing; the client normalizes bulk B as `=B` and nil as `$-1`. The page is a local artifact, not evidence of publication.
 
 ## Bounded concurrency model check
 
 `sh run test` also checks 40 seeded, three-client histories (seed 0x5EAD10CC) over one or two keys. Each client issues three SET NX, FENCEACQUIRE, GET, RELEASE or DEL operations; a sequential probe observes each key and its next fence. A backtracking checker searches for an ordering consistent with observed replies and real-time invocation/response order. Its self-check rejects impossible and stale examples and accepts an overlap. Plans are seeded, but thread schedules are not reproducible. The clock is frozen, so expiry, crashes and untested commands are outside this model. These bounded histories are evidence, not a proof of linearizability.
+
+## Process termination check
+
+`sh run test` launches separate loopback server processes against a temporary journal. In three rounds it waits for SET and FENCEACQUIRE replies, forcibly terminates the process, reopens the journal, and checks the acknowledged value and lease. It then releases and acquires a higher fence, kills and reopens again, and checks that lease and the next fence. On this macOS run `Process.destroyForcibly` terminated the children; this is a process-crash test after replies, not a deterministic kill inside an append or a power-loss test. The byte-cut tests separately model incomplete final records. Neither establishes behaviour on every filesystem or device.
