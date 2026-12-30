@@ -3,7 +3,7 @@ package lab;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.channels.*;
-import java.nio.file.Path;
+import java.nio.file.*;
 import java.time.Clock;
 import java.util.*;
 import java.util.zip.CRC32;
@@ -12,28 +12,46 @@ import static java.nio.file.StandardOpenOption.*;
 /** Single writer. A complete, forced journal record precedes every successful mutation. */
 final class Store implements AutoCloseable {
     record Value(String text, long deadline) {}
+    // Avoid opening a second channel in this VM: closing it can drop process locks on some systems.
+    private static final Set<Path> ACTIVE = new HashSet<>();
     private final Map<String, Value> keys = new HashMap<>();
     // High-water marks survive lease expiry and deletion.
     private final Map<String, Long> fences = new HashMap<>();
     private final Clock clock;
-    private final FileChannel log;
-    private final FileLock lock;
-    private boolean unhealthy;
+    private final Path path, temp;
+    private FileChannel log, guard;
+    private FileLock lock, logLock;
+    private boolean unhealthy, registered;
     private int events;
+    private long records;
 
     // Benchmark-only: no journal, state and fences are lost when this instance closes.
-    Store(Clock clock) { this.clock = clock; log = null; lock = null; }
+    Store(Clock clock) { this.clock = clock; path = temp = null; }
 
     Store(Path path, Clock clock) throws IOException {
         this.clock = clock;
-        log = FileChannel.open(path, CREATE, READ, WRITE);
+        this.path = path.toAbsolutePath().normalize();
+        temp = this.path.resolveSibling(this.path.getFileName() + ".compact");
+        Path lockPath = this.path.resolveSibling(this.path.getFileName() + ".lock");
+        synchronized (ACTIVE) {
+            if (!ACTIVE.add(this.path)) throw new IOException("journal already in use");
+            registered = true;
+        }
         try {
-            lock = log.tryLock();
+            guard = FileChannel.open(lockPath, CREATE, WRITE);
+            lock = guard.tryLock();
             if (lock == null) throw new IOException("journal already in use");
+            log = FileChannel.open(this.path, CREATE, READ, WRITE);
+            logLock = log.tryLock();
+            if (logLock == null) throw new IOException("journal already in use");
+            Files.deleteIfExists(temp); // A previous interrupted snapshot is never authoritative.
             replay();
             expire();
         } catch (IOException | RuntimeException e) {
-            log.close();
+            boolean closed = true;
+            if (log != null) try { log.close(); } catch (IOException suppressed) { e.addSuppressed(suppressed); closed = false; }
+            if (guard != null) try { guard.close(); } catch (IOException suppressed) { e.addSuppressed(suppressed); closed = false; }
+            if (closed && registered) synchronized (ACTIVE) { ACTIVE.remove(this.path); registered = false; }
             throw e;
         }
     }
@@ -122,6 +140,7 @@ final class Store implements AutoCloseable {
         if (v == null) keys.remove(key);
         else keys.put(key, v);
         events++;
+        records++;
     }
 
     private static int checksum(byte[] payload) {
@@ -140,6 +159,20 @@ final class Store implements AutoCloseable {
             if (fence != null) fences.put(key, fence);
             return;
         }
+        ByteBuffer buf = record(key, v, fence);
+        try {
+            while (buf.hasRemaining()) log.write(buf);
+            log.force(true);
+        } catch (IOException e) {
+            unhealthy = true;
+            throw e;
+        }
+        apply(key, v);
+        if (fence != null) fences.put(key, fence);
+        if (records >= Math.max(4096L, 2L * ((long) keys.size() + fences.size()))) compact(stage -> {});
+    }
+
+    private static ByteBuffer record(String key, Value v, Long fence) throws IOException {
         var out = new ByteArrayOutputStream();
         try (var d = new DataOutputStream(out)) {
             d.writeUTF(key);
@@ -153,15 +186,47 @@ final class Store implements AutoCloseable {
         byte[] payload = out.toByteArray();
         ByteBuffer buf = ByteBuffer.allocate(8 + payload.length)
             .putInt(payload.length).putInt(checksum(payload)).put(payload).flip();
+        return buf;
+    }
+
+    // All mutations are blocked during snapshot creation and replacement.
+    // The hook is package-private for deterministic process-interruption tests.
+    synchronized void compact(java.util.function.Consumer<String> hook) throws IOException {
+        if (log == null || unhealthy) throw new IOException("durable journal unavailable");
+        expire();
+        var names = new TreeSet<String>(keys.keySet());
+        names.addAll(fences.keySet());
+        FileChannel out = null;
         try {
-            while (buf.hasRemaining()) log.write(buf);
-            log.force(true);
-        } catch (IOException e) {
+            out = FileChannel.open(temp, CREATE, TRUNCATE_EXISTING, READ, WRITE);
+            FileLock snapshotLock = out.tryLock();
+            if (snapshotLock == null) throw new IOException("snapshot already in use");
+            hook.accept("created");
+            boolean first = true;
+            for (String key : names) {
+                ByteBuffer buf = record(key, keys.get(key), fences.get(key));
+                while (buf.hasRemaining()) out.write(buf);
+                if (first) { first = false; hook.accept("partial"); }
+            }
+            hook.accept("written");
+            out.force(true);
+            hook.accept("forced");
+            Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            hook.accept("renamed");
+            try (FileChannel dir = FileChannel.open(path.getParent(), READ)) { dir.force(true); }
+            out.position(out.size());
+            FileChannel old = log;
+            log = out;
+            logLock = snapshotLock;
+            out = null;
+            old.close();
+            records = names.size();
+        } catch (IOException | RuntimeException e) {
             unhealthy = true;
             throw e;
+        } finally {
+            if (out != null) out.close();
         }
-        apply(key, v);
-        if (fence != null) fences.put(key, fence);
     }
 
     private boolean fill(ByteBuffer b) throws IOException {
@@ -216,6 +281,12 @@ final class Store implements AutoCloseable {
     synchronized int events() { return events; }
     @Override public synchronized void close() throws IOException {
         unhealthy = true;
-        if (log != null) log.close();
+        boolean closed = false;
+        try {
+            try { if (log != null) log.close(); } finally { if (guard != null) guard.close(); }
+            closed = true;
+        } finally {
+            if (closed && registered) synchronized (ACTIVE) { ACTIVE.remove(path); registered = false; }
+        }
     }
 }

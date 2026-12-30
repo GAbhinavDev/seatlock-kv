@@ -51,7 +51,7 @@ For journal recovery, the test cuts the final record at each byte boundary, reop
 
 ## Limits and next steps
 
-- All mutations share a monitor and force the file before replying. This favours simple ordering over write throughput. The journal grows until a future compaction feature is implemented.
+- All mutations share a monitor and force the file before replying. This favours simple ordering over write throughput. The journal is compacted synchronously as described below.
 - A test token is a unique label within a run. Real clients must issue fresh unique tokens per acquisition. DEL is unconditional. Use RELEASE for token-checked cleanup.
 - Maximum 256 concurrent connections, 12 arguments per request and 16 KiB per argument. This educational subset accepts UTF-8 text. It has no authentication, replication or clock rollback protection. Keep it on loopback.
 - The test workflow is included for future GitHub pushes. Check its actual status after publishing. The stored replay is a local recording. A manual browser pass is still part of release review.
@@ -66,9 +66,21 @@ For journal recovery, the test cuts the final record at each byte boundary, reop
 
 The failure model is a single trusted loopback process and one exclusively locked journal on storage that honors force. There is no replication, rollback protection, authentication, or protection from clients issuing unconditional SET or DEL. Absolute expiry uses the supplied wall clock; backward jumps can extend a lease and forward jumps can expire one early. No guarantee spans a restored older journal, disk loss, or a downstream that fails to enforce fencing. New fenced records extend the journal format: this version reads older records, but the starter binary rejects the extended records. Back up data before upgrading; do not downgrade against an extended journal.
 
-Remaining work includes in-flight crash injection, compaction with interruption tests, broader expiry and fault model coverage, and comparison with a local Redis reference when available. The bounded loopback workload below is not a capacity claim.
+Remaining work includes in-flight append crash injection, broader expiry and fault model coverage, and comparison with a local Redis reference when available. The bounded loopback workload below is not a capacity claim.
 
 `sh run traces` reruns the suite and generates `docs/runs.js`, `docs/late.js`, and `docs/fence.js` from asserted observations. The cancellation comparison uses independent keys and a controlled test clock, not production timing. The fencing table records socket replies and simulated destination results, including an isolated unsafe destination. `sh run experiment` does this and then serves `docs` on 127.0.0.1:8090; open that URL and stop the server with Ctrl-C. The page is a local artifact, not evidence of publication.
+
+## Journal compaction
+
+After a durable mutation, if the journal record count reaches the larger of 4,096 or twice the sum of in-memory keys and retained fence keys, the store synchronously snapshots unexpired values and every fence high-water mark. It writes checksummed records to a same-directory temporary file, forces it, atomically replaces the journal and forces the parent directory before resuming. A stable sidecar lock, journal inode lock and same-JVM path registry protect replacement; do not delete the `.lock` file while running, use aliases to the same journal, modify files underneath the process, or open the same files through another channel in the same JVM. A stale `.compact` file is discarded on the next open.
+
+This bounds historical record count relative to retained state, not total bytes or the number of distinct fence keys. Fence marks are retained indefinitely. Compaction pauses all operations and needs space for both old journal and snapshot. The filesystem must support atomic same-directory replacement, locking, file and directory force; failures stop further operations. A mutation that triggered a failed compaction was already appended and may be durable despite an error response, so the client must treat it as ambiguous and reopen for recovery. This is not protection from rollback, disk loss or silent truncation of a snapshot.
+
+`sh run test` halts child processes after temporary-file creation, after the first snapshot record, after all writes, after force, and immediately after rename. Reopening checks values, TTL and a deleted lease's next fence. It also rejects a same-JVM duplicate Store during replacement, then checks from another process that both sidecar and replacement journal are locked; it checks repeated close and post-replacement writes, and a 4,096-write hot-key history shrinking from over 2 MB to under 10 KB. These process-interruption tests ran on a local macOS filesystem; they do not simulate power loss, storage corruption or every possible crash point.
+
+### Locking note
+
+During development, a test opened a second channel on the renamed journal in the same JVM. Its lock attempt was rejected, but closing that extra channel allowed a child process to acquire the journal lock on this macOS run. The path registry now rejects a duplicate Store before opening any channel, and the cross-process probe after that rejection checks both locks. It cannot prevent unrelated code in the JVM from opening the inode, or recognize hard-link/path aliases; those uses are unsupported.
 
 ## Bounded concurrency model check
 

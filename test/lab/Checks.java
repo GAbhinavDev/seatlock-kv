@@ -169,7 +169,7 @@ public final class Checks {
             eq(send(c, "SET", "lease", "owner", "NX", "PX", "30000"), "+OK");
             boolean rejected = false;
             try (var second = new Server(file, clock, 0)) {
-            } catch (java.nio.channels.OverlappingFileLockException expected) {
+            } catch (IOException expected) {
                 rejected = true;
             }
             if (!rejected) throw new AssertionError("second server opened live journal");
@@ -188,6 +188,7 @@ public final class Checks {
             String late = FencingRecoveryChecks.run(dir);
             LinearizabilityChecks.run(dir.resolve("linearizable.log"));
             CrashChecks.run(dir.resolve("crash.log"));
+            CompactionChecks.run(dir);
             VolatileChecks.run();
             protocol(dir.resolve("protocol.log"));
             recovery(dir.resolve("recovery.log"));
