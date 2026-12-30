@@ -4,6 +4,10 @@ What happens when 100 clients try to reserve one seat? SeatLock is a single-node
 
 **[Open the recorded race](docs/index.html)** by opening the local HTML file after downloading this directory. The client replies and timings are saved in `docs/runs.js`. The five checkpoints explain assertions in `test/lab/Checks.java`. No server, account or internet connection is required to view this recording.
 
+![Late cancellation: token-checked release leaves B; unconditional DEL removes B](docs/late-cancellation.png)
+
+Local replay screenshot, generated from asserted test replies. See `sh run traces` to regenerate the data.
+
 Maintained by [Gajavelli Abhinav](https://github.com/GAbhinavDev).
 
 ## Run it
